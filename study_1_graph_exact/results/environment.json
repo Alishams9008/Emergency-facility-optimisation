@@ -1,0 +1,13 @@
+{
+  "timestamp_utc": "2026-12-15T12:34:56.395032+00:00",
+  "command": "experiments.py",
+  "quick": false,
+  "python": "3.12.10",
+  "numpy": "2.5.3",
+  "networkx": "3.6.1",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "machine": "AMD64",
+  "git_commit": "e26d9f04f525b9ae15c5d1ce47578b611fb0be79",
+  "git_dirty": true
+}
