@@ -1,6 +1,6 @@
 # Member 2: Greedy and Hybrid Approximation (Greedy, Lazy Greedy, LG-LS)
 
-*Draft for the final report. Covers Conventional Greedy, Lazy Greedy and the hybrid Lazy Greedy + Local Search (LG-LS), their correctness and complexity, the Study 2 experiments, and the discussion of RQ2–RQ5. All numbers come from the CSV files in `study_2_greedy_hybrid/results/`. Section 8 (cross-track results) will be completed once Member 1's graph-derived instances are available. References must be checked against the original sources before submission.*
+*Draft for the final report. Covers Conventional Greedy, Lazy Greedy and the hybrid Lazy Greedy + Local Search (LG-LS), their correctness and complexity, the Study 2 experiments, and the discussion of RQ2–RQ5. All numbers come from the CSV files in `study_2_greedy_hybrid/results/`. Section 8 reports the cross-track benchmark on Member 1's graph-derived instances (`comparative_evaluation/results/benchmark.csv`). References must be checked against the original sources before submission.*
 
 ---
 
@@ -237,18 +237,44 @@ Lazy Greedy selected the same sites as Greedy on **all 180 instances**, as Propo
 
 ## 8. Cross-Track Results
 
-*Pending Member 1's graph-derived instances. The three methods are already connected to `comparative_evaluation/benchmark.py` (`solve_greedy`, `solve_lazy_greedy`, `solve_lg_ls`); on the benchmark's demonstration run they loaded and passed every validation check. This section will report their ratio to the proven optimum (Exhaustive or ILP) and their runtime against the exact methods on the same instances and machine.*
+The integrated benchmark (`comparative_evaluation/benchmark.py`, method in Member 3's Section 7) ran every method on Member 1's six graph-derived instances on one machine, the same one as E1–E3:
+
+- the instances have 50–400 road-network vertices, $m = 10$–$80$ candidate sites, $n = 50$–$400$ centres and $k = 3$–$10$;
+- coverage was derived from Dijkstra travel times.
+
+The benchmark timed every call itself and re-scored every answer with one shared evaluator. No row was flagged.
+
+Every instance has a proven optimum. The ILP proved optimality on all six. Exhaustive search ran on the four instances with $inom{m}{k} \le 2	imes10^6$ and agreed with the ILP on each; it was skipped on the two larger ones.
+
+| Instance | $m$ | $n$ | $k$ | Greedy = Lazy (% of opt.) | LG-LS (% of opt.) | Evaluations Greedy / Lazy | Lazy (ms) | LG-LS (ms) | ILP (ms) | Exhaustive (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| V50 sparse | 10 | 50 | 3 | 100.0 | 100.0 | 27 / 16 | 0.10 | 0.43 | 6.7 | 2.0 |
+| V75 sparse | 15 | 75 | 3 | 98.5 | **100.0** | 42 / 19 | 0.12 | 0.40 | 6.6 | 7.2 |
+| V100 sparse | 20 | 100 | 4 | 96.0 | **100.0** | 74 / 32 | 0.19 | 0.68 | 7.9 | 77.3 |
+| V100 dense | 20 | 100 | 4 | 100.0 | 100.0 | 74 / 38 | 0.25 | 0.75 | 8.1 | 80.3 |
+| V300 sparse | 60 | 300 | 5 | 98.3 | 98.3 | 290 / 107 | 0.68 | 0.99 | 19.1 | skipped |
+| V400 dense | 80 | 400 | 10 | 98.9 | **99.9** | 755 / 248 | 1.31 | 3.18 | 41.9 | skipped |
+
+*Bold: LG-LS improved on Lazy Greedy. Runtimes are medians of 5 repeats. The full rows, including LP bounds and coverage, are in `comparative_evaluation/results/benchmark.csv`, and the runtime-versus-quality figure is in Member 3's section.*
+
+- **The Study 2 findings hold on graph-derived instances.**
+  - Lazy Greedy matched Greedy on all six instances and saved 41–67% of the gain evaluations, again more for larger $m$ and $k$.
+  - Greedy was optimal on 2 of 6 instances, with a worst case of 96.0%.
+  - LG-LS improved 3 instances, by 0.87–2.99 percentage points of coverage. It reached the optimum on 4 of 6, and its worst case was 98.3%.
+  - On V300 it stopped at a 1-swap local optimum, 1.7% below the optimum, as in E1.
+- **Speed against the exact methods.** On these instances the ILP was 11–19× slower than LG-LS and 28–64× slower than Lazy Greedy, while finding the optimum every time. Exhaustive search grew from 2 ms ($m = 10$) to about 80 ms ($m = 20$, $k = 4$) and was infeasible beyond that.
+- **Scale.** All six instances are small enough for the ILP to finish in under 50 ms. Member 3's E3 shows the ILP reaching its time limit at $m \ge 200$ on overlapping instances. The benchmark contains no instance of that size, so it cannot show where the approximate methods become the only practical option.
 
 ## 9. Discussion
 
 - **RQ2: How closely does greedy approach the optimum?** On these synthetic instances very closely: optimal on 72% of the small instances, never below 93.5%. The 63.2% guarantee is a worst case reached only by special constructions. Even the hand-built traps stay at 80–83%. Greedy's share of optimal answers fell as the number of candidate sites grew, so larger instances leave more room for improvement.
 - **RQ3: Does Lazy Greedy reduce redundant work without changing the answer?** Yes. It made identical selections in every case, as Proposition 2 requires, and saved 57–76% of gain evaluations (median per configuration), with larger savings for larger budgets and more sites. The saving is smaller when coverage sets overlap heavily.
 - **RQ4: Does local search improve the Lazy Greedy solution?** Often on overlapping instances (47%), rarely on random ones (12%), and never makes it worse. On small instances it closed 65% of greedy's total gap to the optimum, but it remained suboptimal on 40 of 360 instances because it can stop at a 1-swap local optimum.
-- **RQ5: Is the extra cost justified?** At these sizes the cost is about 2× Lazy Greedy's runtime, but under 9 ms in every case. The gain is zero on most random instances and up to 5.8 pp of total population on overlapping ones. When sites compete for the same dense areas, which is the realistic case for emergency facilities, the extra milliseconds buy a measurable coverage gain. Where coverage sets barely overlap, plain Lazy Greedy is usually already optimal. A full answer needs the integrated comparison against the exact methods (Section 8), because only there are runtimes measured on the same machine.
+- **RQ5: Is the extra cost justified?** At these sizes the cost is about 2× Lazy Greedy's runtime, but under 9 ms in every case. The gain is zero on most random instances and up to 5.8 pp of total population on overlapping ones. When sites compete for the same dense areas, which is the realistic case for emergency facilities, the extra milliseconds buy a measurable coverage gain. Where coverage sets barely overlap, plain Lazy Greedy is usually already optimal. On the graph-derived benchmark (Section 8), LG-LS raised coverage on 3 of 6 instances (by up to 3.0 percentage points) and reached the optimum on 4. It cost under 3.2 ms, still 11–19× less than the ILP. On instances this small the ILP is fast enough to give the exact answer, so local search pays off mainly where exact methods stop being practical. This benchmark does not cover that size range.
 
 ## 10. Limitations
 
-- **Synthetic instances.** The instances in this track are generated directly as matrices, not derived from road networks. The integrated benchmark will use Member 1's graph-derived instances.
+- **Synthetic instances.** The instances in this track are generated directly as matrices, not derived from road networks. The graph-derived comparison (Section 8) has only six instances, all small enough for the ILP, so it confirms the trends rather than measuring them precisely.
 - **Small exact comparisons.** Exact optima were computed by brute force only up to $m = 20$, $k = 5$. For larger instances, E3 measures improvement over Lazy Greedy, not distance from the optimum.
 - **Python overheads.** All three methods are pure Python with NumPy, and runtimes are under 10 ms, so timings of a few tenths of a millisecond are near the noise level. Evaluation counts are the more reliable efficiency measure.
 - **Restricted local search.** The search uses only single swaps with best improvement. Multi-swap neighbourhoods or restarts might escape the local optima seen in E1, but they are outside the project scope.
