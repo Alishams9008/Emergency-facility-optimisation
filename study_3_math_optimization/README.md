@@ -1,6 +1,6 @@
 # Study 3: Mathematical optimization (LP relaxation and ILP)
 
-Owner: Member 3. Status: core model, solvers, tests and experiment runner done; full experiment run and figures still to come.
+Owner: Member 3. Status: core model, solvers, tests, experiments (E1–E5) and figures done. The integrated cross-track figure is pending the other members' results.
 
 ## Files
 
@@ -9,6 +9,7 @@ Owner: Member 3. Status: core model, solvers, tests and experiment runner done; 
 | `generate_data.py` | Seeded instance generators (`random_uniform`, `overlapping`), hand-built instances with known answers (`plan_example`, `fano_plane`, `edge_case_instances`), `.npz` save/load in the shared `A, W, k` format |
 | `tests.py` | Pytest suite (153 tests): ILP vs independent brute force on 40 random instances, LP >= optimum, known answers, edge cases, budget/duplicate/double-counting checks, time-limit status, `.npz` format |
 | `experiments.py` | Runs experiments E1–E4 and writes raw CSVs plus `environment.json` to `results/` |
+| `figures.py` | Builds the figures in `results/figures/` (PDF + 300 dpi PNG) from the raw CSVs and prints the caption numbers |
 | `algorithms.py` | `evaluate` (shared objective), `build_model` (sparse LP/ILP model), `solve_lp` (upper bound), `solve_ilp` (HiGHS MILP with time limit, exact optimality proof, and a choice of formulation), `certified_upper_bound`, `solve` / `solve_bound` integration wrappers |
 
 ## Usage
@@ -64,6 +65,24 @@ Each CSV has one row per (instance, algorithm): `experiment, instance_id, instan
 - `certified_ub` = min(LP bound, ILP dual bound) for the instance (per ILP run in E4).
 - `mip_gap` is HiGHS's raw value; compute gaps from `objective` and `upper_bound` instead.
 - Instances are regenerated from `seed` and the parameters in `instance_id`, so they are not stored.
+
+## Figures
+
+```bash
+python figures.py
+```
+
+All numbers below are read from the committed CSVs (one machine, see `results/environment.json`).
+
+**Figure 1 (`fig1_lp_gap_status`, E2).** How far the LP bound sits above the ILP solution on 135 instances. Filled points are proven optima, so the value is the exact integrality gap; hollow points stopped at the 10 s limit, so the value only bounds the gap from above. The bound is tight on small and sparse instances (median 0–0.5% for m ≤ 50 at density 0.05) and loosens as coverage gets denser (median 6–9% for dense m = 50). The ILP proves optimality on 120 of 135 instances; every failure is on dense or large random instances (dense m = 100, k = 5 or 10: 0 of 5).
+
+**Figure 2 (`fig2_solver_scaling`, E3).** Solve time against instance size, overlapping instances, k = 10. The LP grows steadily (median 3.8 ms at m = 50 to 2.1 s at m = 400). The ILP jumps from 6.6 ms at m = 50 to 2.6 s at m = 100 and hits the 10 s limit at m = 200 and 400.
+
+**Figure 3 (`fig3_time_limit`, E4).** Best ILP solution at a 1 s and a 5 s time limit, as a percentage of the best certified bound for the instance. At m = 200, more time helps on every instance (73–87% at 1 s, 95–98% at 5 s). At m = 400, the 5 s solution is worse than the 1 s one on 5 of 6 instances (down to 57.5%): a time-limited incumbent does not reliably improve with more time. Each point is the mean of 3 runs, which were identical.
+
+**Figure 4 (`fig4_formulation`, E5).** The default ILP (only x integer) against the textbook ILP (x and y integer) on the same 24 hard instances. Where both prove optimality (12), they reach the same optimum and the x,y model is a median 1.38x slower. Where at least one hits the time limit (12), the x-only model finds a better solution on 9 and an equal one on 3, never a worse one.
+
+The integrated runtime-vs-quality figure (all members' methods on common instances) is produced by `comparative_evaluation/benchmark.py`.
 
 ## Known-answer instances
 
