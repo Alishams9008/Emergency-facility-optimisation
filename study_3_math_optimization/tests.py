@@ -170,10 +170,12 @@ def test_k_equals_m_covers_everything_coverable():
 # Random instances against an independent brute-force optimum
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("y_integer", [False, True], ids=["x_only", "xy"])
 @pytest.mark.parametrize("seed,A,W,k", SMALL, ids=[f"s{s[0]}" for s in SMALL])
-def test_ilp_matches_brute_force(seed, A, W, k):
+def test_ilp_matches_brute_force(seed, A, W, k, y_integer):
+    """Both formulations must reach the same exact optimum."""
     exact = brute_force(A, W, k)
-    ilp = solve_ilp(A, W, k)
+    ilp = solve_ilp(A, W, k, y_integer=y_integer)
     assert ilp["status"] == "optimal"
     assert ilp["objective"] == exact
 
@@ -231,6 +233,20 @@ def test_time_limit_is_not_reported_as_optimal():
         assert ilp["objective"] == evaluate(A, W, ilp["selected"])
         assert ilp["upper_bound"] is not None
         assert lp_at_least(ilp["upper_bound"], ilp["objective"])
+
+
+@pytest.mark.parametrize("make", [gd.plan_example, gd.fano_plane])
+def test_formulations_agree_on_known_answers(make):
+    A, W, k, meta = make()
+    for y_integer in (False, True):
+        assert solve_ilp(A, W, k, y_integer=y_integer)["objective"] == \
+            meta["known_ilp"]
+
+
+def test_formulation_labels():
+    A, W, k, _ = gd.plan_example()
+    assert solve_ilp(A, W, k)["algorithm"] == "ILP"
+    assert solve_ilp(A, W, k, y_integer=True)["algorithm"] == "ILP_xy_binary"
 
 
 def test_optimal_status_is_a_proof():

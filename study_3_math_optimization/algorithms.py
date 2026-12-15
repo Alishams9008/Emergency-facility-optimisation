@@ -6,7 +6,15 @@ Model (variables z = [x_0..x_{m-1}, y_0..y_{n-1}]):
     subject to sum_j x_j <= k                       (budget)
                y_i - sum_j A[j, i] * x_j <= 0       (coverage, for every i)
                0 <= x_j, y_i <= 1
-               x, y binary (ILP) or continuous (LP relaxation)
+               x binary (ILP) or continuous (LP relaxation)
+               y binary or continuous (ILP formulation choice, see below)
+
+Only x needs integrality. Once x is binary, the best y_i is
+min(1, sum_j A[j, i] x_j), which is already 0 or 1, so declaring y
+continuous gives exactly the same optimum. It is the default because it
+gives the solver fewer integer variables to branch on (experiment E5
+compares both formulations). ``y_integer=True`` gives the textbook
+formulation with x and y both binary.
 
 SciPy minimises, so the objective vector is c = [0]*m + [-W].
 
@@ -176,7 +184,7 @@ def _lp_result(model, status, upper_bound, x, runtime_ms) -> dict:
 # ---------------------------------------------------------------------------
 
 def solve_ilp(A, W, k, time_limit: float | None = 10.0,
-              mip_rel_gap: float = 0.0) -> dict:
+              mip_rel_gap: float = 0.0, y_integer: bool = False) -> dict:
     """Solve the ILP with SciPy's HiGHS MILP solver.
 
     status:
@@ -193,6 +201,8 @@ def solve_ilp(A, W, k, time_limit: float | None = 10.0,
     by the objective. HiGHS's default relative gap (1e-4) would let it
     report "optimal" up to 0.01% below the optimum, so the default here
     is ``mip_rel_gap=0``.
+    ``y_integer`` selects the formulation: False (default) makes only x
+    integer, True makes x and y integer. Both have the same optimum.
     The objective is recomputed with ``evaluate`` from the selected sites.
     """
     validate_instance(A, W, k)
@@ -211,7 +221,7 @@ def solve_ilp(A, W, k, time_limit: float | None = 10.0,
     res = milp(
         c=model.c,
         constraints=LinearConstraint(model.A_ub, -np.inf, model.b_ub),
-        integrality=np.ones(model.m + model.n),
+        integrality=_integrality(model, y_integer),
         bounds=Bounds(0, 1),
         options=options,
     )
@@ -232,6 +242,11 @@ def solve_ilp(A, W, k, time_limit: float | None = 10.0,
         upper_bound = None
     else:
         upper_bound = float(-dual_bound) + 0.0
+    if (upper_bound is None and res.status == 0
+            and not _integrality(model, y_integer).any()):
+        # No integer variables (m = 0 with continuous y): HiGHS solves a
+        # plain LP and reports no MIP bound, but the LP optimum is exact.
+        upper_bound = float(-res.fun) + 0.0
 
     if status == "optimal" and not is_proven_optimal(W, objective,
                                                      upper_bound):
@@ -239,7 +254,16 @@ def solve_ilp(A, W, k, time_limit: float | None = 10.0,
 
     return _ilp_result(model, status, selected, objective, upper_bound,
                        runtime_ms, getattr(res, "mip_gap", None),
-                       getattr(res, "mip_node_count", None))
+                       getattr(res, "mip_node_count", None),
+                       algorithm="ILP_xy_binary" if y_integer else "ILP")
+
+
+def _integrality(model, y_integer: bool) -> np.ndarray:
+    """1 marks an integer variable for milp; x is always integer."""
+    integ = np.ones(model.m + model.n)
+    if not y_integer:
+        integ[model.m:] = 0
+    return integ
 
 
 def is_proven_optimal(W, objective, upper_bound) -> bool:
@@ -268,9 +292,9 @@ def certified_upper_bound(*bounds):
 
 
 def _ilp_result(model, status, selected, objective, upper_bound, runtime_ms,
-                mip_gap, node_count) -> dict:
+                mip_gap, node_count, algorithm="ILP") -> dict:
     return {
-        "algorithm": "ILP",
+        "algorithm": algorithm,
         "status": status,
         "selected": selected,
         "objective": objective,

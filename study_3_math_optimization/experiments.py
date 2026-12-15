@@ -5,7 +5,11 @@
         instance sizes, budgets, densities and instance types.
     E3  Solver scaling: LP and ILP runtime as the instance grows.
     E4  Incumbent vs certificate: short time limits on hard instances, to
-        show a feasible incumbent next to its certified upper bound.
+        show a feasible incumbent next to its certified upper bound. Each
+        ILP run is repeated 3 times, because results at a time limit depend
+        on timing and vary between runs.
+    E5  Formulation: the default ILP (only x integer) against the textbook
+        ILP (x and y integer) on the same hard instances.
 
 Run from this directory:
 
@@ -61,7 +65,7 @@ COLUMNS = [
     "density", "total_weight", "algorithm", "runtime_ms", "build_ms",
     "repeats", "objective", "status", "upper_bound", "certified_ub",
     "mip_gap",
-    "node_count", "n_fractional", "time_limit_s",
+    "node_count", "n_fractional", "time_limit_s", "run",
 ]
 
 # A solve faster than this is repeated, and the median runtime is reported.
@@ -97,7 +101,8 @@ def instance_id(exp, meta):
             f"_k{meta['k']}{d}_s{meta.get('seed', 'na')}")
 
 
-def make_row(exp, meta, W, result, time_limit=None, certified_ub=None):
+def make_row(exp, meta, W, result, time_limit=None, certified_ub=None,
+             run=None):
     def clean(v):
         return "" if v is None else v
     return {
@@ -121,6 +126,7 @@ def make_row(exp, meta, W, result, time_limit=None, certified_ub=None):
         "node_count": clean(result.get("node_count")),
         "n_fractional": clean(result.get("n_fractional")),
         "time_limit_s": clean(time_limit),
+        "run": clean(run),
     }
 
 
@@ -161,7 +167,7 @@ def progress(exp, i, total, meta, lp, ilp):
     ilp_ub = "-" if ilp_ub is None else f"{ilp_ub:.0f}"
     print(f"[{exp} {i}/{total}] {kind:<22} m={meta['m']:<4}"
           f" n={meta['n']:<5} k={meta['k']:<3} seed={meta.get('seed')}"
-          f" | ILP {ilp['status']:<10} obj={ilp['objective']} ub={ilp_ub}"
+          f" | {ilp['algorithm']} {ilp['status']:<10} obj={ilp['objective']} ub={ilp_ub}"
           f" {ilp['runtime_ms']:8.1f} ms"
           f" | LP ub={lp['upper_bound']:.1f} {lp['runtime_ms']:7.1f} ms",
           flush=True)
@@ -272,11 +278,13 @@ def experiment_e4(quick, _time_limit):
     log = CsvLog(RESULTS / "E4_incumbent_vs_bound.csv")
     if quick:
         sizes, budgets, limits, seeds = [(200, 1000)], (10,), (1.0,), range(1)
+        runs = 2
     else:
         sizes, budgets, limits, seeds = [(200, 1000), (400, 2000)], \
             (10, 20), (1.0, 5.0), range(3)
+        runs = 3
     configs = list(itertools.product(sizes, budgets, seeds))
-    total = len(configs) * len(limits)
+    total = len(configs) * len(limits) * runs
     i = 0
     for (m, n), k, seed in configs:
         A, W, k, meta = gd.overlapping(m, n, k, seed=seed)
@@ -284,14 +292,57 @@ def experiment_e4(quick, _time_limit):
         log.write(make_row(exp, meta, W, lp,
                            certified_ub=lp["upper_bound"]))
         for limit in limits:
-            i += 1
-            ilp = solve_ilp(A, W, k, time_limit=limit)  # slow: never repeat
-            cert = certified_upper_bound(lp["upper_bound"],
-                                         ilp["upper_bound"])
-            log.write(make_row(exp, meta, W, ilp, limit, certified_ub=cert))
-            progress(exp, i, total, meta, lp, ilp)
+            for run in range(1, runs + 1):
+                i += 1
+                # Independent runs, not timing repeats: each is logged.
+                ilp = solve_ilp(A, W, k, time_limit=limit)
+                cert = certified_upper_bound(lp["upper_bound"],
+                                             ilp["upper_bound"])
+                log.write(make_row(exp, meta, W, ilp, limit,
+                                   certified_ub=cert, run=run))
+                progress(exp, i, total, meta, lp, ilp)
     log.close()
     print(f"E4: {total} ILP runs -> {log.path}")
+
+
+# ---------------------------------------------------------------------------
+# E5: ILP formulation (only x integer vs x and y integer)
+# ---------------------------------------------------------------------------
+
+def experiment_e5(quick, time_limit):
+    """Same instances, same time limit, two formulations with equal optimum.
+
+    Instances are the hardest families from E2/E3: dense random coverage
+    and large overlapping instances.
+    """
+    exp = "E5"
+    log = CsvLog(RESULTS / "E5_formulation.csv")
+    if quick:
+        families = [("random_uniform", 50, 300, 5, 0.15)]
+        seeds = range(1)
+    else:
+        families = [("random_uniform", m, n, k, 0.15)
+                    for m, n in ((50, 300), (100, 500)) for k in (3, 5, 10)]
+        families += [("overlapping", 100, 500, 10, None),
+                     ("overlapping", 200, 1000, 10, None)]
+        seeds = range(3)
+    configs = list(itertools.product(families, seeds))
+    for i, ((itype, m, n, k, density), seed) in enumerate(configs, 1):
+        A, W, k, meta = make_instance(itype, m, n, k, seed, density)
+        lp = timed(solve_lp, A, W, k)
+        x_only = timed(solve_ilp, A, W, k, time_limit=time_limit)
+        xy = timed(solve_ilp, A, W, k, time_limit=time_limit,
+                   y_integer=True)
+        cert = certified_upper_bound(lp["upper_bound"], x_only["upper_bound"],
+                                     xy["upper_bound"])
+        log.write(make_row(exp, meta, W, lp, certified_ub=cert))
+        for res in (x_only, xy):
+            log.write(make_row(exp, meta, W, res, time_limit,
+                               certified_ub=cert))
+        progress(exp, i, len(configs), meta, lp, x_only)
+        progress(exp, i, len(configs), meta, lp, xy)
+    log.close()
+    print(f"E5: {len(configs)} instances x 2 formulations -> {log.path}")
 
 
 # ---------------------------------------------------------------------------
@@ -337,7 +388,8 @@ def write_environment(args):
 # ---------------------------------------------------------------------------
 
 EXPERIMENTS = {"E1": experiment_e1, "E2": experiment_e2,
-               "E3": experiment_e3, "E4": experiment_e4}
+               "E3": experiment_e3, "E4": experiment_e4,
+               "E5": experiment_e5}
 
 
 def main(argv=None):
