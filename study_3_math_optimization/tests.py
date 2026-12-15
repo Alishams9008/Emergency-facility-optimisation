@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 
 import generate_data as gd
-from algorithms import (build_model, evaluate, solve, solve_bound, solve_ilp,
+from algorithms import (build_model, certified_upper_bound, evaluate,
+                        is_proven_optimal, solve, solve_bound, solve_ilp,
                         solve_lp)
 
 TOL = 1e-6
@@ -193,7 +194,8 @@ def test_ilp_solution_is_feasible(seed, A, W, k):
     assert len(set(sel.tolist())) == len(sel)         # no duplicates
     assert np.all((sel >= 0) & (sel < A.shape[0]))    # valid indices
     assert ilp["objective"] == evaluate(A, W, sel)    # re-scored, not trusted
-    assert ilp["upper_bound"] == pytest.approx(ilp["objective"])
+    # The solver's own bound is kept and proves optimality (< 1 above).
+    assert ilp["objective"] <= ilp["upper_bound"] < ilp["objective"] + 1
 
 
 def test_lp_fractional_values_in_unit_interval():
@@ -229,6 +231,50 @@ def test_time_limit_is_not_reported_as_optimal():
         assert ilp["objective"] == evaluate(A, W, ilp["selected"])
         assert ilp["upper_bound"] is not None
         assert lp_at_least(ilp["upper_bound"], ilp["objective"])
+
+
+def test_optimal_status_is_a_proof():
+    """Every "optimal" answer must have a bound less than 1 above it."""
+    for seed in range(10):
+        A, W, k, _ = gd.overlapping(60, 300, 5, seed=seed)
+        ilp = solve_ilp(A, W, k)
+        if ilp["status"] == "optimal":
+            assert is_proven_optimal(W, ilp["objective"], ilp["upper_bound"])
+
+
+def test_loose_gap_is_not_labelled_optimal():
+    """With a loose gap tolerance an unproven answer gets "gap_tolerance"."""
+    seen = set()
+    for seed in range(10):
+        A, W, k, _ = gd.random_uniform(60, 300, 5, density=0.15, seed=seed)
+        ilp = solve_ilp(A, W, k, mip_rel_gap=0.2)
+        seen.add(ilp["status"])
+        if ilp["status"] == "optimal":
+            assert is_proven_optimal(W, ilp["objective"], ilp["upper_bound"])
+        if ilp["status"] == "gap_tolerance":
+            assert ilp["upper_bound"] - ilp["objective"] >= 1
+    if "gap_tolerance" not in seen:
+        pytest.skip("HiGHS closed the gap on every instance")
+
+
+class TestProofHelpers:
+    def test_integer_weights(self):
+        W = np.array([3, 4])
+        assert is_proven_optimal(W, 10, 10.0)
+        assert is_proven_optimal(W, 10, 10.9)
+        assert not is_proven_optimal(W, 10, 11.0)
+        assert not is_proven_optimal(W, None, 10.0)
+        assert not is_proven_optimal(W, 10, None)
+
+    def test_float_weights_need_exact_bound(self):
+        W = np.array([0.5, 1.5])
+        assert is_proven_optimal(W, 2.0, 2.0)
+        assert not is_proven_optimal(W, 2.0, 2.5)
+
+    def test_certified_upper_bound_takes_tightest(self):
+        assert certified_upper_bound(333704.8, 492312.0) == 333704.8
+        assert certified_upper_bound(None, 7.0) == 7.0
+        assert certified_upper_bound(None, None) is None
 
 
 def test_ilp_result_records_runtime_and_build_time():

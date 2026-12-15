@@ -22,6 +22,10 @@ Runtime excludes model construction (``build_ms`` is recorded separately).
 Fast solves are repeated and the median is reported (see ``timed``).
 ``--quick`` writes to results/pilot/ so pilot runs never mix with real ones.
 
+``certified_ub`` is the tightest bound available for the instance,
+min(LP bound, ILP dual bound); in E4 it is per ILP run. Use it for
+"at least X% of optimal" statements when the ILP is not proven optimal.
+
 ``mip_gap`` is HiGHS's raw reported value, kept for reference only. Its
 definition does not always match (upper_bound - objective) / objective, so
 the analysis computes the gap from ``objective`` and ``upper_bound``.
@@ -47,7 +51,7 @@ import numpy as np
 import scipy
 
 import generate_data as gd
-from algorithms import evaluate, solve_ilp, solve_lp
+from algorithms import certified_upper_bound, evaluate, solve_ilp, solve_lp
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
@@ -55,7 +59,8 @@ RESULTS = HERE / "results"
 COLUMNS = [
     "experiment", "instance_id", "instance_type", "seed", "m", "n", "k",
     "density", "total_weight", "algorithm", "runtime_ms", "build_ms",
-    "repeats", "objective", "status", "upper_bound", "mip_gap",
+    "repeats", "objective", "status", "upper_bound", "certified_ub",
+    "mip_gap",
     "node_count", "n_fractional", "time_limit_s",
 ]
 
@@ -92,7 +97,7 @@ def instance_id(exp, meta):
             f"_k{meta['k']}{d}_s{meta.get('seed', 'na')}")
 
 
-def make_row(exp, meta, W, result, time_limit=None):
+def make_row(exp, meta, W, result, time_limit=None, certified_ub=None):
     def clean(v):
         return "" if v is None else v
     return {
@@ -111,6 +116,7 @@ def make_row(exp, meta, W, result, time_limit=None):
         "objective": clean(result.get("objective")),
         "status": result["status"],
         "upper_bound": clean(result.get("upper_bound")),
+        "certified_ub": clean(certified_ub),
         "mip_gap": clean(result.get("mip_gap")),
         "node_count": clean(result.get("node_count")),
         "n_fractional": clean(result.get("n_fractional")),
@@ -142,8 +148,9 @@ def run_lp_ilp(exp, log, A, W, k, meta, time_limit):
     """Solve one instance with LP and ILP and log both rows."""
     lp = timed(solve_lp, A, W, k)
     ilp = timed(solve_ilp, A, W, k, time_limit=time_limit)
-    log.write(make_row(exp, meta, W, lp))
-    log.write(make_row(exp, meta, W, ilp, time_limit))
+    cert = certified_upper_bound(lp["upper_bound"], ilp["upper_bound"])
+    log.write(make_row(exp, meta, W, lp, certified_ub=cert))
+    log.write(make_row(exp, meta, W, ilp, time_limit, certified_ub=cert))
     return lp, ilp
 
 
@@ -201,7 +208,8 @@ def experiment_e1(quick, time_limit):
         lp, ilp = run_lp_ilp(exp, log, A, W, k, meta, time_limit)
         log.write(make_row(exp, meta, W, {
             "algorithm": "BruteForce", "runtime_ms": bf_ms,
-            "objective": exact, "status": "optimal", "upper_bound": exact}))
+            "objective": exact, "status": "optimal", "upper_bound": exact},
+            certified_ub=exact))
         ok = (ilp["status"] == "optimal" and ilp["objective"] == exact
               and lp["upper_bound"] >= exact - 1e-6 * max(1, exact))
         if not ok:
@@ -273,11 +281,14 @@ def experiment_e4(quick, _time_limit):
     for (m, n), k, seed in configs:
         A, W, k, meta = gd.overlapping(m, n, k, seed=seed)
         lp = timed(solve_lp, A, W, k)
-        log.write(make_row(exp, meta, W, lp))
+        log.write(make_row(exp, meta, W, lp,
+                           certified_ub=lp["upper_bound"]))
         for limit in limits:
             i += 1
             ilp = solve_ilp(A, W, k, time_limit=limit)  # slow: never repeat
-            log.write(make_row(exp, meta, W, ilp, limit))
+            cert = certified_upper_bound(lp["upper_bound"],
+                                         ilp["upper_bound"])
+            log.write(make_row(exp, meta, W, ilp, limit, certified_ub=cert))
             progress(exp, i, total, meta, lp, ilp)
     log.close()
     print(f"E4: {total} ILP runs -> {log.path}")
