@@ -24,7 +24,13 @@ lp = solve_lp(A, W, k)                     # lp["upper_bound"], lp["n_fractional
 ilp = solve_ilp(A, W, k, time_limit=10)    # ilp["objective"], ilp["status"], ilp["selected"]
 ```
 
-`ilp["status"] == "optimal"` means the objective is a proven optimum. `"time_limit"` means the objective is only a feasible incumbent, and `ilp["upper_bound"]` is the solver's certified bound. The LP never returns selected sites.
+ILP status values:
+
+- `optimal`: a proven optimum. The ILP runs with `mip_rel_gap=0` (HiGHS's default 1e-4 would allow "optimal" up to 0.01% below the true optimum), and the solver's bound must be less than 1 above the objective, which with integer weights rules out any better solution.
+- `gap_tolerance`: stopped at a nonzero gap tolerance without that proof (only when `mip_rel_gap > 0` is passed). Not an optimum.
+- `time_limit`: the objective, if present, is only a feasible incumbent.
+
+`ilp["upper_bound"]` is always the solver's own dual bound. For statements like "at least X% of optimal", use `certified_upper_bound(lp_bound, ilp_bound)`, the tighter of the two: at short time limits the ILP's bound can be far weaker than the LP bound. The LP never returns selected sites.
 
 ## Tests
 
@@ -47,11 +53,12 @@ python experiments.py --only E2 E3     # a subset
 | E3 | How do LP and ILP runtimes grow? | Overlapping, m in {50, 100, 200, 400}, n = 5m, k = 10, 3 seeds, 10 s ILP limit | `E3_scaling.csv` |
 | E4 | What does a timeout look like (incumbent vs certified bound)? | Overlapping, (m, n) in {(200, 1000), (400, 2000)}, k in {10, 20}, 3 seeds, ILP limits 1 s and 5 s | `E4_incumbent_vs_bound.csv` |
 
-Each CSV has one row per (instance, algorithm): `experiment, instance_id, instance_type, seed, m, n, k, density, total_weight, algorithm, runtime_ms, build_ms, repeats, objective, status, upper_bound, mip_gap, node_count, n_fractional, time_limit_s`. Empty means not applicable.
+Each CSV has one row per (instance, algorithm): `experiment, instance_id, instance_type, seed, m, n, k, density, total_weight, algorithm, runtime_ms, build_ms, repeats, objective, status, upper_bound, certified_ub, mip_gap, node_count, n_fractional, time_limit_s`. Empty means not applicable.
 
 - `runtime_ms` is solver time only; model construction is in `build_ms`. Solves under 100 ms are repeated 5 times and the median is kept (`repeats`).
 - An ILP row with status `time_limit` holds a feasible incumbent, not an optimum; its `upper_bound` is the solver's certified dual bound.
 - LP rows have no `objective`: an LP solution is a bound, not a placement.
+- `certified_ub` = min(LP bound, ILP dual bound) for the instance (per ILP run in E4).
 - `mip_gap` is HiGHS's raw value; compute gaps from `objective` and `upper_bound` instead.
 - Instances are regenerated from `seed` and the parameters in `instance_id`, so they are not stored.
 

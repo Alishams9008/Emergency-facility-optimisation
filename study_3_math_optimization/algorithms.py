@@ -175,13 +175,24 @@ def _lp_result(model, status, upper_bound, x, runtime_ms) -> dict:
 # Integer linear program
 # ---------------------------------------------------------------------------
 
-def solve_ilp(A, W, k, time_limit: float | None = 10.0) -> dict:
+def solve_ilp(A, W, k, time_limit: float | None = 10.0,
+              mip_rel_gap: float = 0.0) -> dict:
     """Solve the ILP with SciPy's HiGHS MILP solver.
 
     status:
-      "optimal"    -> ``objective`` is a proven optimum.
-      "time_limit" -> ``objective`` (if not None) is a feasible incumbent
-                      only, and ``upper_bound`` is the solver's dual bound.
+      "optimal"       -> ``objective`` is a proven optimum: the solver's
+                         dual bound is less than 1 above it, and with
+                         integer weights no better integer value exists.
+      "gap_tolerance" -> the solver stopped at its relative gap tolerance
+                         but the bound is still >= 1 above the objective.
+                         Not a proven optimum (only possible when
+                         ``mip_rel_gap`` > 0).
+      "time_limit"    -> ``objective`` (if not None) is a feasible
+                         incumbent only.
+    ``upper_bound`` is always the solver's own dual bound, never replaced
+    by the objective. HiGHS's default relative gap (1e-4) would let it
+    report "optimal" up to 0.01% below the optimum, so the default here
+    is ``mip_rel_gap=0``.
     The objective is recomputed with ``evaluate`` from the selected sites.
     """
     validate_instance(A, W, k)
@@ -192,7 +203,7 @@ def solve_ilp(A, W, k, time_limit: float | None = 10.0) -> dict:
         return _ilp_result(model, "optimal", np.zeros(0, dtype=np.int64),
                            0, 0.0, 0.0, 0.0, 0)
 
-    options = {"disp": False}
+    options = {"disp": False, "mip_rel_gap": float(mip_rel_gap)}
     if time_limit is not None:
         options["time_limit"] = float(time_limit)
 
@@ -217,14 +228,43 @@ def solve_ilp(A, W, k, time_limit: float | None = 10.0) -> dict:
         objective = evaluate(A, W, selected)
 
     dual_bound = getattr(res, "mip_dual_bound", None)
-    upper_bound = None if dual_bound is None else float(-dual_bound)
-    if status == "optimal" and objective is not None:
-        # A proven optimum is its own tightest upper bound.
-        upper_bound = float(objective)
+    if dual_bound is None or not np.isfinite(dual_bound):
+        upper_bound = None
+    else:
+        upper_bound = float(-dual_bound) + 0.0
+
+    if status == "optimal" and not is_proven_optimal(W, objective,
+                                                     upper_bound):
+        status = "gap_tolerance"
 
     return _ilp_result(model, status, selected, objective, upper_bound,
                        runtime_ms, getattr(res, "mip_gap", None),
                        getattr(res, "mip_node_count", None))
+
+
+def is_proven_optimal(W, objective, upper_bound) -> bool:
+    """True if ``objective`` is certified optimal by ``upper_bound``.
+
+    With integer weights every feasible value is an integer, so a bound less
+    than 1 above the objective proves that no better solution exists. The
+    small slack absorbs floating-point noise in the solver's bound.
+    """
+    if objective is None or upper_bound is None:
+        return False
+    W = np.asarray(W)
+    if np.issubdtype(W.dtype, np.integer):
+        return upper_bound - objective < 1.0 - 1e-6
+    return upper_bound - objective <= 1e-9 * max(1.0, abs(objective))
+
+
+def certified_upper_bound(*bounds):
+    """Tightest available upper bound: the minimum of the non-None bounds.
+
+    Use it with the LP bound and the ILP dual bound: at a short time limit
+    the ILP's own bound can be far weaker than the LP bound.
+    """
+    valid = [float(b) for b in bounds if b is not None]
+    return min(valid) if valid else None
 
 
 def _ilp_result(model, status, selected, objective, upper_bound, runtime_ms,
