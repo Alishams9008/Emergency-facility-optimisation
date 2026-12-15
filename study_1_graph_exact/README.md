@@ -1,6 +1,6 @@
 # Study 1: Graph modelling and exact search (Dijkstra, recursive exhaustive search)
 
-Owner: Member 1. Status: algorithms, tests, experiments (E1, E2), figures and benchmark-instance export done.
+Owner: Maryam Irfan. Status: algorithms, tests, experiments (E1, E2), figures and benchmark-instance export done.
 
 ## Files
 
