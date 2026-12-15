@@ -1,0 +1,23 @@
+Figure 1 (network):
+  wrote results/figures/fig1_network.pdf and .png
+  network: V=100, E=191, m=20, k=4, T=23.35 min, optimum=182332 of 254482 (71.65%), combinations=4845
+Figure 2 (E2, exhaustive search):
+  m=10 k=3: C(m,k)=   120  runtime median    0.722 ms (range 0.634-0.932), 6.02 us per combination
+  m=15 k=3: C(m,k)=   455  runtime median    2.538 ms (range 2.356-2.678), 5.58 us per combination
+  m=20 k=3: C(m,k)=  1140  runtime median    6.915 ms (range 5.803-7.416), 6.07 us per combination
+  m=25 k=3: C(m,k)=  2300  runtime median   15.414 ms (range 14.376-17.343), 6.70 us per combination
+  m=10 k=4: C(m,k)=   210  runtime median    1.240 ms (range 1.204-1.269), 5.90 us per combination
+  m=15 k=4: C(m,k)=  1365  runtime median    8.174 ms (range 7.580-10.414), 5.99 us per combination
+  m=20 k=4: C(m,k)=  4845  runtime median   27.683 ms (range 26.326-30.333), 5.71 us per combination
+  m=25 k=4: C(m,k)= 12650  runtime median   79.941 ms (range 71.734-88.805), 6.32 us per combination
+  wrote results/figures/fig2_exhaustive.pdf and .png
+Figure 3 (E1, preprocessing):
+  sparse V= 50: median   0.552 ms (E median 98, m = 10)
+  sparse V=100: median   2.164 ms (E median 191, m = 20)
+  sparse V=200: median   7.658 ms (E median 373, m = 40)
+  sparse V=400: median  37.816 ms (E median 783, m = 80)
+  dense  V= 50: median   0.793 ms (E median 161, m = 10)
+  dense  V=100: median   2.987 ms (E median 344, m = 20)
+  dense  V=200: median  13.540 ms (E median 731, m = 40)
+  dense  V=400: median  55.055 ms (E median 1535, m = 80)
+  wrote results/figures/fig3_preprocessing.pdf and .png
