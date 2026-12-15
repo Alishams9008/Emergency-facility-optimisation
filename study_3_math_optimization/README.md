@@ -1,12 +1,13 @@
 # Study 3: Mathematical optimization (LP relaxation and ILP)
 
-Owner: Member 3. Status: core model and solvers done; tests, experiments and figures still to come.
+Owner: Member 3. Status: core model, solvers and tests done; experiments and figures still to come.
 
 ## Files
 
 | File | Contents |
 |---|---|
 | `generate_data.py` | Seeded instance generators (`random_uniform`, `overlapping`), hand-built instances with known answers (`plan_example`, `fano_plane`, `edge_case_instances`), `.npz` save/load in the shared `A, W, k` format |
+| `tests.py` | Pytest suite (153 tests): ILP vs independent brute force on 40 random instances, LP >= optimum, known answers, edge cases, budget/duplicate/double-counting checks, time-limit status, `.npz` format |
 | `algorithms.py` | `evaluate` (shared objective), `build_model` (sparse LP/ILP model), `solve_lp` (upper bound), `solve_ilp` (HiGHS MILP with time limit and status), `solve` / `solve_bound` integration wrappers |
 
 ## Usage
@@ -23,6 +24,12 @@ ilp = solve_ilp(A, W, k, time_limit=10)    # ilp["objective"], ilp["status"], il
 ```
 
 `ilp["status"] == "optimal"` means the objective is a proven optimum. `"time_limit"` means the objective is only a feasible incumbent, and `ilp["upper_bound"]` is the solver's certified bound. The LP never returns selected sites.
+
+## Tests
+
+```bash
+python -m pytest tests.py -v
+```
 
 ## Known-answer instances
 
