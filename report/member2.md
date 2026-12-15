@@ -244,33 +244,34 @@ The integrated benchmark (`comparative_evaluation/benchmark.py`, method in Membe
 
 The benchmark timed every call itself and re-scored every answer with one shared evaluator. No row was flagged.
 
-Every instance has a proven optimum. The ILP proved optimality on all six. Exhaustive search ran on the four instances with $inom{m}{k} \le 2	imes10^6$ and agreed with the ILP on each; it was skipped on the two larger ones.
+Every instance has a proven optimum. The ILP proved optimality on all six. Exhaustive search ran on the four instances with $\binom{m}{k} \le 2\times10^6$ and agreed with the ILP on each; it was skipped on the two larger ones.
 
 | Instance | $m$ | $n$ | $k$ | Greedy = Lazy (% of opt.) | LG-LS (% of opt.) | Evaluations Greedy / Lazy | Lazy (ms) | LG-LS (ms) | ILP (ms) | Exhaustive (ms) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| V50 sparse | 10 | 50 | 3 | 100.0 | 100.0 | 27 / 16 | 0.10 | 0.43 | 6.7 | 2.0 |
-| V75 sparse | 15 | 75 | 3 | 98.5 | **100.0** | 42 / 19 | 0.12 | 0.40 | 6.6 | 7.2 |
-| V100 sparse | 20 | 100 | 4 | 96.0 | **100.0** | 74 / 32 | 0.19 | 0.68 | 7.9 | 77.3 |
-| V100 dense | 20 | 100 | 4 | 100.0 | 100.0 | 74 / 38 | 0.25 | 0.75 | 8.1 | 80.3 |
-| V300 sparse | 60 | 300 | 5 | 98.3 | 98.3 | 290 / 107 | 0.68 | 0.99 | 19.1 | skipped |
-| V400 dense | 80 | 400 | 10 | 98.9 | **99.9** | 755 / 248 | 1.31 | 3.18 | 41.9 | skipped |
+| V50 sparse | 10 | 50 | 3 | 100.0 | 100.0 | 27 / 16 | 0.122 | 0.250 | 5.19 | 1.74 |
+| V75 sparse | 15 | 75 | 3 | 98.5 | **100.0** | 42 / 19 | 0.115 | 0.379 | 6.23 | 6.12 |
+| V100 sparse | 20 | 100 | 4 | 96.0 | **100.0** | 74 / 32 | 0.176 | 0.617 | 6.02 | 66.11 |
+| V100 dense | 20 | 100 | 4 | 100.0 | 100.0 | 74 / 38 | 0.203 | 0.460 | 5.76 | 67.15 |
+| V300 sparse | 60 | 300 | 5 | 98.3 | 98.3 | 290 / 107 | 0.499 | 0.810 | 14.63 | skipped |
+| V400 dense | 80 | 400 | 10 | 98.9 | **99.9** | 755 / 248 | 1.098 | 2.882 | 32.20 | skipped |
 
-*Bold: LG-LS improved on Lazy Greedy. Runtimes are medians of 5 repeats. The full rows, including LP bounds and coverage, are in `comparative_evaluation/results/benchmark.csv`, and the runtime-versus-quality figure is in Member 3's section.*
+*Bold: LG-LS improved on Lazy Greedy. Runtimes are medians of 5 repeats. The evaluation counts cover greedy selection only. For LG-LS the benchmark's `marginal_evaluations` column also counts only its Lazy Greedy phase; the swaps scored by local search are reported separately in Study 2 (`swap_evaluations`) and are not in the benchmark CSV. The full rows, including LP bounds and coverage, are in `comparative_evaluation/results/benchmark.csv`, with the machine and commit in `comparative_evaluation/results/environment.json`. The runtime-versus-quality figure is in Member 3's section.*
 
 - **The Study 2 findings hold on graph-derived instances.**
   - Lazy Greedy matched Greedy on all six instances and saved 41–67% of the gain evaluations, again more for larger $m$ and $k$.
   - Greedy was optimal on 2 of 6 instances, with a worst case of 96.0%.
   - LG-LS improved 3 instances, by 0.87–2.99 percentage points of coverage. It reached the optimum on 4 of 6, and its worst case was 98.3%.
   - On V300 it stopped at a 1-swap local optimum, 1.7% below the optimum, as in E1.
-- **Speed against the exact methods.** On these instances the ILP was 11–19× slower than LG-LS and 28–64× slower than Lazy Greedy, while finding the optimum every time. Exhaustive search grew from 2 ms ($m = 10$) to about 80 ms ($m = 20$, $k = 4$) and was infeasible beyond that.
-- **Scale.** All six instances are small enough for the ILP to finish in under 50 ms. Member 3's E3 shows the ILP reaching its time limit at $m \ge 200$ on overlapping instances. The benchmark contains no instance of that size, so it cannot show where the approximate methods become the only practical option.
+- **Speed against the exact methods.** On these instances the ILP was 10–21× slower than LG-LS and 28–54× slower than Lazy Greedy, while finding the optimum every time. Exhaustive search grew from 1.7 ms ($m = 10$) to about 67 ms ($m = 20$, $k = 4$) and was infeasible beyond that.
+- **Saturation.** On the two largest instances the optimum covers 92.0% (V300) and 99.7% (V400) of the population. With almost everyone covered, there is little room for the methods to differ, which is why Greedy already reaches 98.3–98.9% there.
+- **Scale.** All six instances are small enough for the ILP to finish in under 35 ms. Member 3's E3 shows the ILP reaching its time limit at $m \ge 200$ on overlapping instances. The benchmark contains no instance of that size, so it cannot show where the approximate methods become the only practical option.
 
 ## 9. Discussion
 
 - **RQ2: How closely does greedy approach the optimum?** On these synthetic instances very closely: optimal on 72% of the small instances, never below 93.5%. The 63.2% guarantee is a worst case reached only by special constructions. Even the hand-built traps stay at 80–83%. Greedy's share of optimal answers fell as the number of candidate sites grew, so larger instances leave more room for improvement.
 - **RQ3: Does Lazy Greedy reduce redundant work without changing the answer?** Yes. It made identical selections in every case, as Proposition 2 requires, and saved 57–76% of gain evaluations (median per configuration), with larger savings for larger budgets and more sites. The saving is smaller when coverage sets overlap heavily.
 - **RQ4: Does local search improve the Lazy Greedy solution?** Often on overlapping instances (47%), rarely on random ones (12%), and never makes it worse. On small instances it closed 65% of greedy's total gap to the optimum, but it remained suboptimal on 40 of 360 instances because it can stop at a 1-swap local optimum.
-- **RQ5: Is the extra cost justified?** At these sizes the cost is about 2× Lazy Greedy's runtime, but under 9 ms in every case. The gain is zero on most random instances and up to 5.8 pp of total population on overlapping ones. When sites compete for the same dense areas, which is the realistic case for emergency facilities, the extra milliseconds buy a measurable coverage gain. Where coverage sets barely overlap, plain Lazy Greedy is usually already optimal. On the graph-derived benchmark (Section 8), LG-LS raised coverage on 3 of 6 instances (by up to 3.0 percentage points) and reached the optimum on 4. It cost under 3.2 ms, still 11–19× less than the ILP. On instances this small the ILP is fast enough to give the exact answer, so local search pays off mainly where exact methods stop being practical. This benchmark does not cover that size range.
+- **RQ5: Is the extra cost justified?** At these sizes the cost is about 2× Lazy Greedy's runtime, but under 9 ms in every case. The gain is zero on most random instances and up to 5.8 pp of total population on overlapping ones. When sites compete for the same dense areas, which is the realistic case for emergency facilities, the extra milliseconds buy a measurable coverage gain. Where coverage sets barely overlap, plain Lazy Greedy is usually already optimal. On the graph-derived benchmark (Section 8), LG-LS raised coverage on 3 of 6 instances (by up to 3.0 percentage points) and reached the optimum on 4. It cost under 2.9 ms, still 10–21× less than the ILP. On instances this small the ILP is fast enough to give the exact answer, so local search pays off mainly where exact methods stop being practical. This benchmark does not cover that size range.
 
 ## 10. Limitations
 
