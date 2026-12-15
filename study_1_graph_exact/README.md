@@ -77,11 +77,32 @@ Timing: `time.perf_counter` around each call; calls under 100 ms are repeated up
 
 ## Results (measured)
 
-Run the experiments on your own machine and fill this in from `results/figures/caption_numbers.txt`. Points to report:
+Measured on one Windows 11 laptop (Intel, Python 3.12.10, NumPy 2.5.3, NetworkX 3.6.1); see `results/environment.json`. Numbers are from `results/figures/caption_numbers.txt` and the raw CSVs.
 
-- E2: the number of sets equals C(m, k) exactly, and the time per set should be roughly constant, which shows runtime ∝ C(m, k).
-- E2: extrapolate the time per set to the largest exported instance, C(80, 10) ≈ 1.6 × 10¹² sets, to show why exact search does not scale.
-- E1: how preprocessing grows with V, and how much the dense graphs cost compared with the sparse ones.
+**Validation.** All 95 tests pass: our Dijkstra matches NetworkX on every node of 36 generated cities, and exhaustive search matches an independent `itertools` brute force on 61 instances.
+
+**E1, preprocessing (Figure 3).** Median over 3 seeds:
+
+| V | m | Sparse (ms) | Dense (ms) |
+|---|---|---|---|
+| 50 | 10 | 0.55 | 0.79 |
+| 100 | 20 | 2.16 | 2.99 |
+| 200 | 40 | 7.66 | 13.54 |
+| 400 | 80 | 37.82 | 55.06 |
+
+- Time grows roughly as V² (log–log slope 2.01 sparse, 2.05 dense), because the number of Dijkstra runs m = V/5 grows with V.
+- Dense graphs have 1.6–2.0× the roads and take 1.4–1.8× as long.
+- Under 60 ms even at V = 400, so preprocessing is negligible next to exact search.
+
+**E2, exhaustive search (Figure 2), RQ1.**
+
+- The number of sets scored equals C(m, k) exactly in all 40 runs.
+- Time per set is almost constant: 5.1–7.8 µs (median 6.0 µs), so runtime is proportional to C(m, k). It rises from 0.72 ms (m = 10, k = 3) to 79.9 ms (m = 25, k = 4).
+- Raising k from 3 to 4 multiplies the runtime by 1.7–5.2×, close to C(m, 4)/C(m, 3) = (m − 3)/4.
+- The optimum covers a median 56–74% of the population, depending on m and k.
+- Extrapolated at 6.0 µs per set: C(80, 10) ≈ 1.6 × 10¹² sets would take about 114 days, and C(100, 10) ≈ 1.7 × 10¹³ about 3.3 years. These are estimates, not measurements.
+
+**Figure 1.** For V = 100 (seed 0), k = 4 and T = 23.4 min, the optimal sites cover 182,332 of 254,482 people (71.6%).
 
 ## Common benchmark instances
 
