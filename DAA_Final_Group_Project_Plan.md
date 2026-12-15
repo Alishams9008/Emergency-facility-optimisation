@@ -625,7 +625,6 @@ Each member should provide source code, tests, raw results, figures and written 
 | GitHub | Collaboration and version control |
 | GitHub Copilot | Code generation and debugging assistance |
 | ChatGPT Plus | Algorithm design, proofs and research assistance |
-| Claude Pro | Independent verification and critical review |
 | Google Docs / Word | Collaborative report preparation |
 
 No GPU, cloud infrastructure, database, web application or large external dataset is required.
