@@ -1,6 +1,6 @@
 # Study 3: Mathematical optimization (LP relaxation and ILP)
 
-Owner: Member 3. Status: core model, solvers and tests done; experiments and figures still to come.
+Owner: Member 3. Status: core model, solvers, tests and experiment runner done; full experiment run and figures still to come.
 
 ## Files
 
@@ -8,6 +8,7 @@ Owner: Member 3. Status: core model, solvers and tests done; experiments and fig
 |---|---|
 | `generate_data.py` | Seeded instance generators (`random_uniform`, `overlapping`), hand-built instances with known answers (`plan_example`, `fano_plane`, `edge_case_instances`), `.npz` save/load in the shared `A, W, k` format |
 | `tests.py` | Pytest suite (153 tests): ILP vs independent brute force on 40 random instances, LP >= optimum, known answers, edge cases, budget/duplicate/double-counting checks, time-limit status, `.npz` format |
+| `experiments.py` | Runs experiments E1–E4 and writes raw CSVs plus `environment.json` to `results/` |
 | `algorithms.py` | `evaluate` (shared objective), `build_model` (sparse LP/ILP model), `solve_lp` (upper bound), `solve_ilp` (HiGHS MILP with time limit and status), `solve` / `solve_bound` integration wrappers |
 
 ## Usage
@@ -30,6 +31,29 @@ ilp = solve_ilp(A, W, k, time_limit=10)    # ilp["objective"], ilp["status"], il
 ```bash
 python -m pytest tests.py -v
 ```
+
+## Experiments
+
+```bash
+python experiments.py --quick          # pilot, about 30 s, writes to results/pilot/ (not committed)
+python experiments.py                  # full run, writes to results/
+python experiments.py --only E2 E3     # a subset
+```
+
+| ID | Question | Configuration | Output |
+|---|---|---|---|
+| E1 | Do ILP and LP agree with an independent brute force? | Hand-built and edge cases, plus m in {10, 12, 15}, k in {2, 3, 4}, 2 instance types, 5 seeds | `E1_validation.csv` |
+| E2 | How tight is the LP bound, and how often does ILP prove optimality? | (m, n) in {(20, 100), (50, 300), (100, 500)}, k in {3, 5, 10}, random density 0.05 / 0.15 and overlapping, 5 seeds, 10 s ILP limit | `E2_bound_vs_objective.csv` |
+| E3 | How do LP and ILP runtimes grow? | Overlapping, m in {50, 100, 200, 400}, n = 5m, k = 10, 3 seeds, 10 s ILP limit | `E3_scaling.csv` |
+| E4 | What does a timeout look like (incumbent vs certified bound)? | Overlapping, (m, n) in {(200, 1000), (400, 2000)}, k in {10, 20}, 3 seeds, ILP limits 1 s and 5 s | `E4_incumbent_vs_bound.csv` |
+
+Each CSV has one row per (instance, algorithm): `experiment, instance_id, instance_type, seed, m, n, k, density, total_weight, algorithm, runtime_ms, build_ms, repeats, objective, status, upper_bound, mip_gap, node_count, n_fractional, time_limit_s`. Empty means not applicable.
+
+- `runtime_ms` is solver time only; model construction is in `build_ms`. Solves under 100 ms are repeated 5 times and the median is kept (`repeats`).
+- An ILP row with status `time_limit` holds a feasible incumbent, not an optimum; its `upper_bound` is the solver's certified dual bound.
+- LP rows have no `objective`: an LP solution is a bound, not a placement.
+- `mip_gap` is HiGHS's raw value; compute gaps from `objective` and `upper_bound` instead.
+- Instances are regenerated from `seed` and the parameters in `instance_id`, so they are not stored.
 
 ## Known-answer instances
 
